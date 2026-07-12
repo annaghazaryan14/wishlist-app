@@ -4,6 +4,8 @@ import { Alert, Linking, Pressable, StyleSheet, View } from "react-native";
 import { ImageThumbnail } from "@/components/image-thumbnail";
 import { RadioButton } from "@/components/radio-button";
 import { ThemedText } from "@/components/themed";
+import { priorityEmoji } from "@/constants/priority";
+import { useSettings } from "@/context/settings-context";
 import { useThemeColor } from "@/hooks/use-theme-color";
 import { WishItem } from "@/types/wishlist";
 import { formatPrice } from "@/utils/format";
@@ -33,6 +35,7 @@ export function WishItemRow({ item, onPress, onToggleComplete }: WishItemRowProp
   const border = useThemeColor("border");
   const tint = useThemeColor("tint");
   const textSecondary = useThemeColor("textSecondary");
+  const { currencySymbol } = useSettings();
 
   return (
     <Pressable
@@ -53,7 +56,7 @@ export function WishItemRow({ item, onPress, onToggleComplete }: WishItemRowProp
         }
       />
 
-      <ImageThumbnail uri={item.imageUrl} />
+      <ImageThumbnail uri={item.imageUrl} icon={item.icon} />
 
       <View style={styles.center}>
         <ThemedText
@@ -63,10 +66,21 @@ export function WishItemRow({ item, onPress, onToggleComplete }: WishItemRowProp
           {item.title}
         </ThemedText>
 
-        {item.category && (
-          <ThemedText variant="secondary" style={styles.category}>
-            {item.category}
-          </ThemedText>
+        {(item.category || item.priority) && (
+          <View style={styles.metaRow}>
+            {item.category && (
+              <ThemedText variant="secondary" style={styles.category}>
+                {item.category}
+              </ThemedText>
+            )}
+            {item.priority && (
+              <View style={[styles.priorityTag, { borderColor: border }]}>
+                <ThemedText style={styles.priorityTagText}>
+                  {priorityEmoji(item.priority)} {item.priority}
+                </ThemedText>
+              </View>
+            )}
+          </View>
         )}
 
         {item.linkUrl && (
@@ -92,7 +106,7 @@ export function WishItemRow({ item, onPress, onToggleComplete }: WishItemRowProp
           item.isCompleted && styles.strikethrough,
         ]}
       >
-        {item.price !== undefined ? formatPrice(item.price) : "—"}
+        {item.price !== undefined ? formatPrice(item.price, currencySymbol) : "—"}
       </ThemedText>
     </Pressable>
   );
@@ -121,9 +135,25 @@ const styles = StyleSheet.create({
     textDecorationLine: "line-through",
     opacity: 0.55,
   },
+  metaRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: 6,
+    marginTop: 2,
+  },
   category: {
     fontSize: 12,
-    marginTop: 2,
+  },
+  priorityTag: {
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+  },
+  priorityTagText: {
+    fontSize: 11,
+    fontWeight: "600",
   },
   linkRow: {
     flexDirection: "row",

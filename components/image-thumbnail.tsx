@@ -1,19 +1,20 @@
-import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 
+import { DEFAULT_WISH_ICON } from "@/constants/wish-icons";
 import { useThemeColor } from "@/hooks/use-theme-color";
 
 interface ImageThumbnailProps {
   uri?: string;
+  /** Emoji shown when there's no image. Falls back to a generic gift box. */
+  icon?: string;
   size?: number;
 }
 
-/** Item thumbnail with a neutral placeholder watermark when no image is set or it fails to load. */
-export function ImageThumbnail({ uri, size = 52 }: ImageThumbnailProps) {
+/** Item thumbnail. Shows the photo when set, otherwise an emoji icon (custom or default). */
+export function ImageThumbnail({ uri, icon, size = 52 }: ImageThumbnailProps) {
   const border = useThemeColor("border");
-  const placeholderColor = useThemeColor("placeholder");
   const [failed, setFailed] = useState(false);
   const dimension = { width: size, height: size, borderRadius: size * 0.22 };
 
@@ -21,9 +22,9 @@ export function ImageThumbnail({ uri, size = 52 }: ImageThumbnailProps) {
     return (
       <View
         style={[styles.placeholder, dimension, { borderColor: border }]}
-        accessibilityLabel="No image"
+        accessibilityLabel={icon ? "Item icon" : "No image"}
       >
-        <Ionicons name="image-outline" size={size * 0.5} color={placeholderColor} />
+        <Text style={{ fontSize: size * 0.5 }}>{icon || DEFAULT_WISH_ICON}</Text>
       </View>
     );
   }

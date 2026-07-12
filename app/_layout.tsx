@@ -4,11 +4,12 @@ import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { Colors } from "@/constants/theme";
+import { SettingsProvider } from "@/context/settings-context";
 import { WishlistProvider } from "@/context/wishlist-context";
 import { useColorScheme } from "@/hooks/use-color-scheme";
 
-export default function RootLayout() {
-  const scheme = useColorScheme() ?? "light";
+function RootLayoutNav() {
+  const scheme = useColorScheme();
   const colors = Colors[scheme];
 
   const navigationTheme = {
@@ -24,22 +25,30 @@ export default function RootLayout() {
   };
 
   return (
+    <WishlistProvider>
+      <ThemeProvider value={navigationTheme}>
+        <Stack screenOptions={{ headerShown: false }}>
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen
+            name="wish-modal"
+            options={{
+              presentation: "modal",
+              animation: "slide_from_bottom",
+            }}
+          />
+        </Stack>
+        <StatusBar style={scheme === "dark" ? "light" : "dark"} />
+      </ThemeProvider>
+    </WishlistProvider>
+  );
+}
+
+export default function RootLayout() {
+  return (
     <SafeAreaProvider>
-      <WishlistProvider>
-        <ThemeProvider value={navigationTheme}>
-          <Stack screenOptions={{ headerShown: false }}>
-            <Stack.Screen name="(tabs)" />
-            <Stack.Screen
-              name="wish-modal"
-              options={{
-                presentation: "modal",
-                animation: "slide_from_bottom",
-              }}
-            />
-          </Stack>
-          <StatusBar style={scheme === "dark" ? "light" : "dark"} />
-        </ThemeProvider>
-      </WishlistProvider>
+      <SettingsProvider>
+        <RootLayoutNav />
+      </SettingsProvider>
     </SafeAreaProvider>
   );
 }

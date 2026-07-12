@@ -1,5 +1,6 @@
 import { Picker } from "@react-native-picker/picker";
 import { router, useLocalSearchParams } from "expo-router";
+import * as ImagePicker from "expo-image-picker";
 import { useMemo, useState } from "react";
 import {
   Alert,
@@ -12,7 +13,10 @@ import {
   View,
 } from "react-native";
 
+import { ImageThumbnail } from "@/components/image-thumbnail";
 import { ThemedText, ThemedView } from "@/components/themed";
+import { PRIORITY_OPTIONS, WishPriority } from "@/constants/priority";
+import { WISH_ICON_OPTIONS } from "@/constants/wish-icons";
 import { useWishlist, WishInput } from "@/context/wishlist-context";
 import { useThemeColor } from "@/hooks/use-theme-color";
 import { WISH_CATEGORIES, WishCategory } from "@/types/wishlist";
@@ -29,8 +33,9 @@ export default function WishModalScreen() {
 
   const [title, setTitle] = useState(editingItem?.title ?? "");
   const [price, setPrice] = useState(editingItem?.price?.toString() ?? "");
-  const [imageUrl, setImageUrl] = useState(editingItem?.imageUrl ?? "");
-  const [linkUrl, setLinkUrl] = useState(editingItem?.linkUrl ?? "");
+  const [imageUri, setImageUri] = useState(editingItem?.imageUrl ?? "");
+  const [icon, setIcon] = useState(editingItem?.icon ?? "");
+  const [priority, setPriority] = useState<WishPriority | undefined>(editingItem?.priority);
   const [category, setCategory] = useState<string>(editingItem?.category ?? NO_CATEGORY);
   const [titleError, setTitleError] = useState<string | undefined>(undefined);
 
@@ -40,6 +45,33 @@ export default function WishModalScreen() {
   const card = useThemeColor("card");
   const text = useThemeColor("text");
   const textSecondary = useThemeColor("textSecondary");
+
+  const handlePickImage = async () => {
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) {
+      Alert.alert(
+        "Permission needed",
+        "Allow access to your photo library to add an image."
+      );
+      return;
+    }
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ["images"],
+      allowsEditing: true,
+      quality: 0.7,
+    });
+
+    if (!result.canceled && result.assets[0]) {
+      setImageUri(result.assets[0].uri);
+      setIcon("");
+    }
+  };
+
+  const handleSelectIcon = (emoji: string) => {
+    setIcon((prev) => (prev === emoji ? "" : emoji));
+    setImageUri("");
+  };
 
   const handleSubmit = () => {
     const trimmedTitle = title.trim();
@@ -51,8 +83,9 @@ export default function WishModalScreen() {
     const input: WishInput = {
       title: trimmedTitle,
       price: parsePriceInput(price),
-      imageUrl: imageUrl.trim() || undefined,
-      linkUrl: linkUrl.trim() || undefined,
+      imageUrl: imageUri || undefined,
+      icon: icon || undefined,
+      priority,
       category: category === NO_CATEGORY ? undefined : (category as WishCategory),
     };
 
@@ -133,30 +166,93 @@ export default function WishModalScreen() {
             />
           </Field>
 
-          <Field label="Image URL">
-            <TextInput
-              value={imageUrl}
-              onChangeText={setImageUrl}
-              placeholder="https://example.com/image.jpg"
-              placeholderTextColor={textSecondary}
-              autoCapitalize="none"
-              autoCorrect={false}
-              keyboardType="url"
-              style={[styles.input, { borderColor: border, color: text }]}
-            />
+          <Field label="Photo">
+            <View style={styles.photoRow}>
+              <ImageThumbnail uri={imageUri || undefined} icon={icon || undefined} size={72} />
+              <View style={styles.photoActions}>
+                <Pressable
+                  onPress={handlePickImage}
+                  style={[styles.photoButton, { borderColor: border }]}
+                  accessibilityRole="button"
+                  accessibilityLabel={imageUri ? "Change photo" : "Choose photo"}
+                >
+                  <ThemedText style={{ color: tint, fontWeight: "600" }}>
+                    {imageUri ? "Change Photo" : "Choose Photo"}
+                  </ThemedText>
+                </Pressable>
+                {!!imageUri && (
+                  <Pressable
+                    onPress={() => setImageUri("")}
+                    hitSlop={8}
+                    accessibilityRole="button"
+                    accessibilityLabel="Remove photo"
+                  >
+                    <ThemedText variant="danger" style={styles.removePhotoText}>
+                      Remove
+                    </ThemedText>
+                  </Pressable>
+                )}
+              </View>
+            </View>
           </Field>
 
-          <Field label="Link URL">
-            <TextInput
-              value={linkUrl}
-              onChangeText={setLinkUrl}
-              placeholder="https://example.com/product"
-              placeholderTextColor={textSecondary}
-              autoCapitalize="none"
-              autoCorrect={false}
-              keyboardType="url"
-              style={[styles.input, { borderColor: border, color: text }]}
-            />
+          <Field label="Icon">
+            <ThemedText variant="secondary" style={styles.iconHint}>
+              {imageUri
+                ? "Only used when there's no photo."
+                : "No photo? Pick an icon to represent this wish."}
+            </ThemedText>
+            <View style={styles.iconRow}>
+              {WISH_ICON_OPTIONS.map((emoji) => {
+                const active = icon === emoji;
+                return (
+                  <Pressable
+                    key={emoji}
+                    onPress={() => handleSelectIcon(emoji)}
+                    style={[
+                      styles.iconChip,
+                      { borderColor: active ? tint : border },
+                      active && { backgroundColor: tint + "1A" },
+                    ]}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    accessibilityLabel={`Use ${emoji} icon`}
+                  >
+                    <ThemedText style={styles.iconChipText}>{emoji}</ThemedText>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </Field>
+
+          <Field label="Priority">
+            <View style={styles.priorityRow}>
+              {PRIORITY_OPTIONS.map((option) => {
+                const active = priority === option.value;
+                return (
+                  <Pressable
+                    key={option.value}
+                    onPress={() =>
+                      setPriority((prev) => (prev === option.value ? undefined : option.value))
+                    }
+                    style={[
+                      styles.priorityChip,
+                      { borderColor: active ? tint : border },
+                      active && { backgroundColor: tint + "1A" },
+                    ]}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    accessibilityLabel={`Priority ${option.label}`}
+                  >
+                    <ThemedText
+                      style={[styles.priorityChipText, { color: active ? tint : text }]}
+                    >
+                      {option.emoji} {option.label}
+                    </ThemedText>
+                  </Pressable>
+                );
+              })}
+            </View>
           </Field>
 
           <Field label="Category">
@@ -253,6 +349,61 @@ const styles = StyleSheet.create({
   },
   errorText: {
     fontSize: 13,
+  },
+  photoRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 16,
+  },
+  photoActions: {
+    gap: 10,
+  },
+  photoButton: {
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    alignSelf: "flex-start",
+  },
+  removePhotoText: {
+    fontSize: 13,
+    fontWeight: "600",
+  },
+  iconHint: {
+    fontSize: 13,
+    marginBottom: 4,
+    textTransform: "none",
+  },
+  iconRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 10,
+  },
+  iconChip: {
+    borderWidth: 1,
+    borderRadius: 10,
+    width: 44,
+    height: 44,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  iconChipText: {
+    fontSize: 20,
+  },
+  priorityRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 10,
+  },
+  priorityChip: {
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  priorityChipText: {
+    fontSize: 14,
+    fontWeight: "600",
   },
   pickerWrapper: {
     borderWidth: 1,

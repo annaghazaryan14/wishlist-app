@@ -1,0 +1,120 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import {
+  createContext,
+  PropsWithChildren,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+
+import {
+  CurrencyCode,
+  currencySymbolFor,
+  DEFAULT_CURRENCY,
+} from "@/constants/currency";
+
+export type ThemeMode = "light" | "dark";
+
+const STORAGE_KEY = "@wishlist/settings";
+const DEFAULT_THEME_MODE: ThemeMode = "light";
+
+interface StoredSettings {
+  themeMode: ThemeMode;
+  currency: CurrencyCode;
+  budgetLimit?: number;
+}
+
+interface SettingsContextValue {
+  themeMode: ThemeMode;
+  setThemeMode: (mode: ThemeMode) => void;
+  toggleThemeMode: () => void;
+  currency: CurrencyCode;
+  setCurrency: (currency: CurrencyCode) => void;
+  currencySymbol: string;
+  /** Max budget the user wants their active wishlist total to stay under. Undefined = not set. */
+  budgetLimit: number | undefined;
+  setBudgetLimit: (limit: number | undefined) => void;
+  isLoading: boolean;
+}
+
+const SettingsContext = createContext<SettingsContextValue | undefined>(undefined);
+
+export function SettingsProvider({ children }: PropsWithChildren) {
+  const [themeMode, setThemeModeState] = useState<ThemeMode>(DEFAULT_THEME_MODE);
+  const [currency, setCurrencyState] = useState<CurrencyCode>(DEFAULT_CURRENCY);
+  const [budgetLimit, setBudgetLimitState] = useState<number | undefined>(undefined);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    AsyncStorage.getItem(STORAGE_KEY)
+      .then((raw) => {
+        if (!raw) return;
+        const parsed: Partial<StoredSettings> = JSON.parse(raw);
+        if (parsed.themeMode === "light" || parsed.themeMode === "dark") {
+          setThemeModeState(parsed.themeMode);
+        }
+        if (parsed.currency) setCurrencyState(parsed.currency);
+        if (typeof parsed.budgetLimit === "number" && Number.isFinite(parsed.budgetLimit)) {
+          setBudgetLimitState(parsed.budgetLimit);
+        }
+      })
+      .finally(() => setIsLoading(false));
+  }, []);
+
+  useEffect(() => {
+    if (isLoading) return;
+    const stored: StoredSettings = { themeMode, currency, budgetLimit };
+    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
+  }, [themeMode, currency, budgetLimit, isLoading]);
+
+  const setThemeMode = useCallback((mode: ThemeMode) => {
+    setThemeModeState(mode);
+  }, []);
+
+  const toggleThemeMode = useCallback(() => {
+    setThemeModeState((prev) => (prev === "dark" ? "light" : "dark"));
+  }, []);
+
+  const setCurrency = useCallback((next: CurrencyCode) => {
+    setCurrencyState(next);
+  }, []);
+
+  const setBudgetLimit = useCallback((limit: number | undefined) => {
+    setBudgetLimitState(limit);
+  }, []);
+
+  const value = useMemo(
+    () => ({
+      themeMode,
+      setThemeMode,
+      toggleThemeMode,
+      currency,
+      setCurrency,
+      currencySymbol: currencySymbolFor(currency),
+      budgetLimit,
+      setBudgetLimit,
+      isLoading,
+    }),
+    [
+      themeMode,
+      setThemeMode,
+      toggleThemeMode,
+      currency,
+      setCurrency,
+      budgetLimit,
+      setBudgetLimit,
+      isLoading,
+    ]
+  );
+
+  return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;
+}
+
+/** Access app-wide settings (theme + currency). Must be used within a SettingsProvider. */
+export function useSettings(): SettingsContextValue {
+  const ctx = useContext(SettingsContext);
+  if (!ctx) throw new Error("useSettings must be used within a SettingsProvider");
+  return ctx;
+}

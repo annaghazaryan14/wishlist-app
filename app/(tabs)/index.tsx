@@ -11,9 +11,11 @@ import {
 import { BudgetSummary } from "@/components/budget-summary";
 import { EmptyState } from "@/components/empty-state";
 import { Fab } from "@/components/fab";
+import { PriorityFilter, PriorityFilterBar } from "@/components/priority-filter-bar";
 import { SortBar } from "@/components/sort-bar";
 import { ThemedView } from "@/components/themed";
 import { WishItemRow } from "@/components/wish-item-row";
+import { useSettings } from "@/context/settings-context";
 import { useWishlist } from "@/context/wishlist-context";
 import { SortOption, WishItem } from "@/types/wishlist";
 
@@ -36,10 +38,19 @@ function sortItems(items: WishItem[], sort: SortOption): WishItem[] {
 
 export default function WishlistScreen() {
   const { items, setCompleted } = useWishlist();
+  const { budgetLimit } = useSettings();
   const [sort, setSort] = useState<SortOption>({ field: "date", direction: "desc" });
+  const [priorityFilter, setPriorityFilter] = useState<PriorityFilter>("all");
 
   const activeItems = useMemo(() => items.filter((item) => !item.isCompleted), [items]);
-  const sortedItems = useMemo(() => sortItems(activeItems, sort), [activeItems, sort]);
+  const filteredItems = useMemo(
+    () =>
+      priorityFilter === "all"
+        ? activeItems
+        : activeItems.filter((item) => item.priority === priorityFilter),
+    [activeItems, priorityFilter]
+  );
+  const sortedItems = useMemo(() => sortItems(filteredItems, sort), [filteredItems, sort]);
   const totalEstimatedCost = useMemo(
     () => activeItems.reduce((sum, item) => sum + (item.price ?? 0), 0),
     [activeItems]
@@ -56,8 +67,17 @@ export default function WishlistScreen() {
 
   return (
     <ThemedView style={styles.flex}>
-      <BudgetSummary label="Total Estimated Cost" total={totalEstimatedCost} />
-      {sortedItems.length > 0 && <SortBar value={sort} onChange={setSort} />}
+      <BudgetSummary
+        label="Total Estimated Cost"
+        total={totalEstimatedCost}
+        budgetLimit={budgetLimit}
+      />
+      {activeItems.length > 0 && (
+        <>
+          <SortBar value={sort} onChange={setSort} />
+          <PriorityFilterBar value={priorityFilter} onChange={setPriorityFilter} />
+        </>
+      )}
 
       <FlatList
         data={sortedItems}
@@ -71,11 +91,19 @@ export default function WishlistScreen() {
         )}
         contentContainerStyle={sortedItems.length === 0 && styles.flex}
         ListEmptyComponent={
-          <EmptyState
-            icon="heart-outline"
-            title="Your wishlist is empty"
-            subtitle="Tap the + button to add something you'd love to get."
-          />
+          activeItems.length === 0 ? (
+            <EmptyState
+              icon="heart-outline"
+              title="Your wishlist is empty"
+              subtitle="Tap the + button to add something you'd love to get."
+            />
+          ) : (
+            <EmptyState
+              icon="funnel-outline"
+              title="No matching items"
+              subtitle="Try a different priority filter."
+            />
+          )
         }
       />
 

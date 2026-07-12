@@ -1,7 +1,7 @@
-/** Formats a number as a clean USD currency string, e.g. 99.9 -> "$99.90". */
-export function formatPrice(price: number | undefined): string {
+/** Formats a number as a currency string using the given symbol, e.g. (99.9, "$") -> "$99.90". */
+export function formatPrice(price: number | undefined, symbol: string = "$"): string {
   if (price === undefined || Number.isNaN(price)) return "";
-  return `$${price.toFixed(2)}`;
+  return `${symbol}${price.toFixed(2)}`;
 }
 
 /** Parses free-form price input into a finite number, or undefined if empty/invalid. */

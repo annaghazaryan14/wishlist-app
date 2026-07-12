@@ -1,3 +1,5 @@
+import { WishPriority } from "@/constants/priority";
+
 /** The set of categories a wish can be tagged with. */
 export type WishCategory = "Tech" | "Clothes" | "Gift" | "Books" | "Other";
 
@@ -17,6 +19,9 @@ export interface WishItem {
   imageUrl?: string;
   linkUrl?: string;
   category?: WishCategory;
+  priority?: WishPriority;
+  /** Emoji chosen to represent the item when no photo is attached. */
+  icon?: string;
   createdAt: Date;
   isCompleted: boolean;
 }

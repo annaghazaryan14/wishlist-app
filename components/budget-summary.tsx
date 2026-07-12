@@ -1,19 +1,24 @@
 import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { BudgetProgressBar } from "@/components/budget-progress-bar";
 import { ThemedText, ThemedView } from "@/components/themed";
+import { useSettings } from "@/context/settings-context";
 import { useThemeColor } from "@/hooks/use-theme-color";
 import { formatPrice } from "@/utils/format";
 
 interface BudgetSummaryProps {
   label: string;
   total: number;
+  /** When set, renders a progress bar comparing `total` against this limit. */
+  budgetLimit?: number;
 }
 
 /** Sticky banner summarizing a monetary total (estimated cost or amount spent). */
-export function BudgetSummary({ label, total }: BudgetSummaryProps) {
+export function BudgetSummary({ label, total, budgetLimit }: BudgetSummaryProps) {
   const border = useThemeColor("border");
   const tint = useThemeColor("tint");
+  const { currencySymbol } = useSettings();
   const insets = useSafeAreaInsets();
 
   return (
@@ -26,9 +31,12 @@ export function BudgetSummary({ label, total }: BudgetSummaryProps) {
           {label}
         </ThemedText>
         <ThemedText style={[styles.total, { color: tint }]}>
-          {formatPrice(total)}
+          {formatPrice(total, currencySymbol)}
         </ThemedText>
       </View>
+      {budgetLimit !== undefined && budgetLimit > 0 && (
+        <BudgetProgressBar total={total} limit={budgetLimit} currencySymbol={currencySymbol} />
+      )}
     </ThemedView>
   );
 }
