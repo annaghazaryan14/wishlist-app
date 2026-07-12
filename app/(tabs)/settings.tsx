@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -7,6 +8,7 @@ import { ThemedText, ThemedView } from "@/components/themed";
 import { CURRENCY_OPTIONS } from "@/constants/currency";
 import { useSettings } from "@/context/settings-context";
 import { useThemeColor } from "@/hooks/use-theme-color";
+import { LANGUAGE_OPTIONS } from "@/localization/i18n";
 import { parsePriceInput } from "@/utils/format";
 
 export default function SettingsScreen() {
@@ -18,7 +20,10 @@ export default function SettingsScreen() {
     currencySymbol,
     budgetLimit,
     setBudgetLimit,
+    language,
+    setLanguage,
   } = useSettings();
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const border = useThemeColor("border");
   const tint = useThemeColor("tint");
@@ -35,11 +40,44 @@ export default function SettingsScreen() {
   return (
     <ThemedView style={styles.flex}>
       <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 20 }]}>
-        <ThemedText style={styles.screenTitle}>Settings</ThemedText>
+        <ThemedText style={styles.screenTitle}>{t("settings.title")}</ThemedText>
 
         <View style={styles.section}>
           <ThemedText variant="secondary" style={styles.sectionLabel}>
-            Currency
+            {t("settings.language")}
+          </ThemedText>
+          <View style={[styles.card, { backgroundColor: card, borderColor: border }]}>
+            {LANGUAGE_OPTIONS.map((option, index) => (
+              <Pressable
+                key={option.code}
+                onPress={() => setLanguage(option.code)}
+                style={[
+                  styles.row,
+                  index < LANGUAGE_OPTIONS.length - 1 && [
+                    styles.rowBorder,
+                    { borderBottomColor: border },
+                  ],
+                ]}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: language === option.code }}
+                accessibilityLabel={option.label}
+              >
+                <View style={styles.rowText}>
+                  <ThemedText style={styles.rowTitle}>{option.label}</ThemedText>
+                </View>
+                <RadioButton
+                  checked={language === option.code}
+                  onPress={() => setLanguage(option.code)}
+                  accessibilityLabel={`Select ${option.label}`}
+                />
+              </Pressable>
+            ))}
+          </View>
+        </View>
+
+        <View style={styles.section}>
+          <ThemedText variant="secondary" style={styles.sectionLabel}>
+            {t("settings.currency")}
           </ThemedText>
           <View style={[styles.card, { backgroundColor: card, borderColor: border }]}>
             {CURRENCY_OPTIONS.map((option, index) => (
@@ -75,14 +113,14 @@ export default function SettingsScreen() {
 
         <View style={styles.section}>
           <ThemedText variant="secondary" style={styles.sectionLabel}>
-            Budget
+            {t("settings.budget")}
           </ThemedText>
           <View style={[styles.card, { backgroundColor: card, borderColor: border }]}>
             <View style={styles.row}>
               <View style={styles.rowText}>
-                <ThemedText style={styles.rowTitle}>Max Budget Limit</ThemedText>
+                <ThemedText style={styles.rowTitle}>{t("settings.maxBudgetLimit")}</ThemedText>
                 <ThemedText variant="secondary" style={styles.rowSubtitle}>
-                  Tracked on the Wishlist tab
+                  {t("settings.budgetHint")}
                 </ThemedText>
               </View>
               <View style={[styles.budgetInputWrap, { borderColor: border }]}>
@@ -93,11 +131,11 @@ export default function SettingsScreen() {
                   value={budgetInput}
                   onChangeText={setBudgetInput}
                   onEndEditing={() => setBudgetLimit(parsePriceInput(budgetInput))}
-                  placeholder="None"
+                  placeholder={t("common.none")}
                   placeholderTextColor={textSecondary}
                   keyboardType="decimal-pad"
                   style={[styles.budgetInput, { color: text }]}
-                  accessibilityLabel="Max budget limit"
+                  accessibilityLabel={t("settings.maxBudgetLimit")}
                 />
               </View>
             </View>
@@ -106,14 +144,14 @@ export default function SettingsScreen() {
 
         <View style={styles.section}>
           <ThemedText variant="secondary" style={styles.sectionLabel}>
-            Appearance
+            {t("settings.appearance")}
           </ThemedText>
           <View style={[styles.card, { backgroundColor: card, borderColor: border }]}>
             <View style={styles.row}>
               <View style={styles.rowText}>
-                <ThemedText style={styles.rowTitle}>Dark Mode</ThemedText>
+                <ThemedText style={styles.rowTitle}>{t("settings.darkMode")}</ThemedText>
                 <ThemedText variant="secondary" style={styles.rowSubtitle}>
-                  {themeMode === "dark" ? "On" : "Off"}
+                  {themeMode === "dark" ? t("settings.on") : t("settings.off")}
                 </ThemedText>
               </View>
               <Switch

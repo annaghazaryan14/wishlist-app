@@ -1,13 +1,13 @@
 import { WishPriority } from "@/constants/priority";
 
 /** The set of categories a wish can be tagged with. */
-export type WishCategory = "Tech" | "Clothes" | "Gift" | "Books" | "Other";
+export type WishCategory = "Tech" | "Clothing" | "Books" | "Travel" | "Other";
 
 export const WISH_CATEGORIES: WishCategory[] = [
   "Tech",
-  "Clothes",
-  "Gift",
+  "Clothing",
   "Books",
+  "Travel",
   "Other",
 ];
 
@@ -22,6 +22,10 @@ export interface WishItem {
   priority?: WishPriority;
   /** Emoji chosen to represent the item when no photo is attached. */
   icon?: string;
+  /** ISO datetime the user wants to be reminded to buy this item. */
+  reminderAt?: string;
+  /** Identifier of the scheduled local notification, used to cancel/reschedule it. */
+  reminderNotificationId?: string;
   createdAt: Date;
   isCompleted: boolean;
 }

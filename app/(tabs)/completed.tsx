@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { useTranslation } from "react-i18next";
 import { FlatList, LayoutAnimation, StyleSheet } from "react-native";
 
 import { BudgetSummary } from "@/components/budget-summary";
@@ -8,9 +9,11 @@ import { WishItemRow } from "@/components/wish-item-row";
 import { useWishlist } from "@/context/wishlist-context";
 import { WishItem } from "@/types/wishlist";
 import { showWishActionSheet } from "@/utils/action-sheet";
+import { cancelWishReminder } from "@/utils/reminders";
 
 export default function CompletedScreen() {
   const { items, setCompleted, deleteItem } = useWishlist();
+  const { t } = useTranslation();
 
   const completedItems = useMemo(
     () =>
@@ -30,20 +33,26 @@ export default function CompletedScreen() {
     setCompleted(item.id, false);
   };
 
+  const handleDeleteItem = (item: WishItem) => {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    cancelWishReminder(item);
+    deleteItem(item.id);
+  };
+
   const handlePressItem = (item: WishItem) => {
     showWishActionSheet({
       title: item.title,
+      restoreLabel: t("completed.restoreAction"),
+      deleteLabel: t("common.delete"),
+      cancelLabel: t("common.cancel"),
       onRestore: () => handleRestore(item),
-      onDelete: () => {
-        LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-        deleteItem(item.id);
-      },
+      onDelete: () => handleDeleteItem(item),
     });
   };
 
   return (
     <ThemedView style={styles.flex}>
-      <BudgetSummary label="Total Amount Spent" total={totalSpent} />
+      <BudgetSummary label={t("completed.totalSpent")} total={totalSpent} />
 
       <FlatList
         data={completedItems}
@@ -53,14 +62,15 @@ export default function CompletedScreen() {
             item={item}
             onPress={handlePressItem}
             onToggleComplete={() => handleRestore(item)}
+            onDelete={handleDeleteItem}
           />
         )}
         contentContainerStyle={completedItems.length === 0 && styles.flex}
         ListEmptyComponent={
           <EmptyState
             icon="checkmark-done-outline"
-            title="Nothing completed yet"
-            subtitle="Items you check off your wishlist will show up here."
+            title={t("completed.emptyTitle")}
+            subtitle={t("completed.emptySubtitle")}
           />
         }
       />

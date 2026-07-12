@@ -2,6 +2,7 @@ import { Picker } from "@react-native-picker/picker";
 import { router, useLocalSearchParams } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 import { useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   Alert,
   KeyboardAvoidingView,
@@ -14,6 +15,7 @@ import {
 } from "react-native";
 
 import { ImageThumbnail } from "@/components/image-thumbnail";
+import { WishReminderField } from "@/components/reminder-field";
 import { ThemedText, ThemedView } from "@/components/themed";
 import { PRIORITY_OPTIONS, WishPriority } from "@/constants/priority";
 import { WISH_ICON_OPTIONS } from "@/constants/wish-icons";
@@ -21,12 +23,19 @@ import { useWishlist, WishInput } from "@/context/wishlist-context";
 import { useThemeColor } from "@/hooks/use-theme-color";
 import { WISH_CATEGORIES, WishCategory } from "@/types/wishlist";
 import { parsePriceInput } from "@/utils/format";
+import {
+  cancelWishReminder,
+  ensureNotificationPermission,
+  scheduleWishReminder,
+} from "@/utils/reminders";
 
 const NO_CATEGORY = "__none__";
+const DEFAULT_REMINDER_DELAY_MS = 60 * 60 * 1000;
 
 export default function WishModalScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const { items, addItem, updateItem, deleteItem } = useWishlist();
+  const { t } = useTranslation();
 
   const editingItem = useMemo(() => items.find((item) => item.id === id), [items, id]);
   const isEditing = !!editingItem;
@@ -38,6 +47,12 @@ export default function WishModalScreen() {
   const [priority, setPriority] = useState<WishPriority | undefined>(editingItem?.priority);
   const [category, setCategory] = useState<string>(editingItem?.category ?? NO_CATEGORY);
   const [titleError, setTitleError] = useState<string | undefined>(undefined);
+  const [reminderEnabled, setReminderEnabled] = useState(!!editingItem?.reminderAt);
+  const [reminderDate, setReminderDate] = useState<Date>(
+    editingItem?.reminderAt
+      ? new Date(editingItem.reminderAt)
+      : new Date(Date.now() + DEFAULT_REMINDER_DELAY_MS)
+  );
 
   const tint = useThemeColor("tint");
   const danger = useThemeColor("danger");
@@ -49,10 +64,7 @@ export default function WishModalScreen() {
   const handlePickImage = async () => {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) {
-      Alert.alert(
-        "Permission needed",
-        "Allow access to your photo library to add an image."
-      );
+      Alert.alert(t("wishModal.photoPermissionTitle"), t("wishModal.photoPermissionMessage"));
       return;
     }
 
@@ -73,11 +85,35 @@ export default function WishModalScreen() {
     setImageUri("");
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     const trimmedTitle = title.trim();
     if (!trimmedTitle) {
       setTitleError("Title is required.");
       return;
+    }
+
+    if (editingItem?.reminderNotificationId) {
+      await cancelWishReminder(editingItem);
+    }
+
+    let reminderAt: string | undefined;
+    let reminderNotificationId: string | undefined;
+
+    if (reminderEnabled) {
+      const granted = await ensureNotificationPermission();
+      if (granted) {
+        reminderNotificationId = await scheduleWishReminder(
+          t("wishModal.reminderNotificationTitle", { title: trimmedTitle }),
+          t("wishModal.reminderNotificationBody"),
+          reminderDate
+        );
+        reminderAt = reminderDate.toISOString();
+      } else {
+        Alert.alert(
+          t("wishModal.notificationPermissionTitle"),
+          t("wishModal.notificationPermissionMessage")
+        );
+      }
     }
 
     const input: WishInput = {
@@ -87,6 +123,8 @@ export default function WishModalScreen() {
       icon: icon || undefined,
       priority,
       category: category === NO_CATEGORY ? undefined : (category as WishCategory),
+      reminderAt,
+      reminderNotificationId,
     };
 
     if (isEditing && editingItem) {
@@ -99,17 +137,22 @@ export default function WishModalScreen() {
 
   const handleDelete = () => {
     if (!editingItem) return;
-    Alert.alert("Delete Wish", `Delete "${editingItem.title}"? This can't be undone.`, [
-      { text: "Cancel", style: "cancel" },
-      {
-        text: "Delete",
-        style: "destructive",
-        onPress: () => {
-          deleteItem(editingItem.id);
-          router.back();
+    Alert.alert(
+      t("wishModal.deleteConfirmTitle"),
+      t("wishModal.deleteConfirmMessage", { title: editingItem.title }),
+      [
+        { text: t("common.cancel"), style: "cancel" },
+        {
+          text: t("common.delete"),
+          style: "destructive",
+          onPress: () => {
+            cancelWishReminder(editingItem);
+            deleteItem(editingItem.id);
+            router.back();
+          },
         },
-      },
-    ]);
+      ]
+    );
   };
 
   return (
@@ -120,14 +163,14 @@ export default function WishModalScreen() {
       <ThemedView style={styles.flex}>
         <View style={[styles.header, { borderBottomColor: border }]}>
           <Pressable onPress={() => router.back()} hitSlop={8}>
-            <ThemedText style={styles.headerAction}>Cancel</ThemedText>
+            <ThemedText style={styles.headerAction}>{t("common.cancel")}</ThemedText>
           </Pressable>
           <ThemedText style={styles.headerTitle}>
-            {isEditing ? "Edit Wish" : "New Wish"}
+            {isEditing ? t("wishModal.editTitle") : t("wishModal.newTitle")}
           </ThemedText>
           <Pressable onPress={handleSubmit} hitSlop={8}>
             <ThemedText style={[styles.headerAction, { color: tint, fontWeight: "700" }]}>
-              {isEditing ? "Save" : "Add"}
+              {isEditing ? t("common.save") : t("common.add")}
             </ThemedText>
           </Pressable>
         </View>
@@ -136,26 +179,26 @@ export default function WishModalScreen() {
           contentContainerStyle={styles.form}
           keyboardShouldPersistTaps="handled"
         >
-          <Field label="Title" required>
+          <Field label={t("wishModal.titleLabel")} required>
             <TextInput
               value={title}
               onChangeText={(text) => {
                 setTitle(text);
                 if (titleError) setTitleError(undefined);
               }}
-              placeholder="e.g. Noise-cancelling headphones"
+              placeholder={t("wishModal.titlePlaceholder")}
               placeholderTextColor={textSecondary}
               style={[styles.input, { borderColor: titleError ? danger : border, color: text }]}
               returnKeyType="next"
             />
             {titleError && (
               <ThemedText variant="danger" style={styles.errorText}>
-                {titleError}
+                {t("wishModal.titleError")}
               </ThemedText>
             )}
           </Field>
 
-          <Field label="Price">
+          <Field label={t("wishModal.priceLabel")}>
             <TextInput
               value={price}
               onChangeText={setPrice}
@@ -166,7 +209,7 @@ export default function WishModalScreen() {
             />
           </Field>
 
-          <Field label="Photo">
+          <Field label={t("wishModal.photoLabel")}>
             <View style={styles.photoRow}>
               <ImageThumbnail uri={imageUri || undefined} icon={icon || undefined} size={72} />
               <View style={styles.photoActions}>
@@ -174,10 +217,12 @@ export default function WishModalScreen() {
                   onPress={handlePickImage}
                   style={[styles.photoButton, { borderColor: border }]}
                   accessibilityRole="button"
-                  accessibilityLabel={imageUri ? "Change photo" : "Choose photo"}
+                  accessibilityLabel={
+                    imageUri ? t("wishModal.changePhoto") : t("wishModal.choosePhoto")
+                  }
                 >
                   <ThemedText style={{ color: tint, fontWeight: "600" }}>
-                    {imageUri ? "Change Photo" : "Choose Photo"}
+                    {imageUri ? t("wishModal.changePhoto") : t("wishModal.choosePhoto")}
                   </ThemedText>
                 </Pressable>
                 {!!imageUri && (
@@ -185,10 +230,10 @@ export default function WishModalScreen() {
                     onPress={() => setImageUri("")}
                     hitSlop={8}
                     accessibilityRole="button"
-                    accessibilityLabel="Remove photo"
+                    accessibilityLabel={t("common.remove")}
                   >
                     <ThemedText variant="danger" style={styles.removePhotoText}>
-                      Remove
+                      {t("common.remove")}
                     </ThemedText>
                   </Pressable>
                 )}
@@ -196,11 +241,9 @@ export default function WishModalScreen() {
             </View>
           </Field>
 
-          <Field label="Icon">
+          <Field label={t("wishModal.iconLabel")}>
             <ThemedText variant="secondary" style={styles.iconHint}>
-              {imageUri
-                ? "Only used when there's no photo."
-                : "No photo? Pick an icon to represent this wish."}
+              {imageUri ? t("wishModal.iconHintWithPhoto") : t("wishModal.iconHintNoPhoto")}
             </ThemedText>
             <View style={styles.iconRow}>
               {WISH_ICON_OPTIONS.map((emoji) => {
@@ -225,7 +268,7 @@ export default function WishModalScreen() {
             </View>
           </Field>
 
-          <Field label="Priority">
+          <Field label={t("wishModal.priorityLabel")}>
             <View style={styles.priorityRow}>
               {PRIORITY_OPTIONS.map((option) => {
                 const active = priority === option.value;
@@ -242,12 +285,12 @@ export default function WishModalScreen() {
                     ]}
                     accessibilityRole="button"
                     accessibilityState={{ selected: active }}
-                    accessibilityLabel={`Priority ${option.label}`}
+                    accessibilityLabel={`Priority ${t(`priority.${option.value}`)}`}
                   >
                     <ThemedText
                       style={[styles.priorityChipText, { color: active ? tint : text }]}
                     >
-                      {option.emoji} {option.label}
+                      {option.emoji} {t(`priority.${option.value}`)}
                     </ThemedText>
                   </Pressable>
                 );
@@ -255,7 +298,7 @@ export default function WishModalScreen() {
             </View>
           </Field>
 
-          <Field label="Category">
+          <Field label={t("wishModal.categoryLabel")}>
             <View style={[styles.pickerWrapper, { borderColor: border, backgroundColor: card }]}>
               <Picker
                 selectedValue={category}
@@ -263,23 +306,30 @@ export default function WishModalScreen() {
                 style={{ color: text }}
                 dropdownIconColor={textSecondary}
               >
-                <Picker.Item label="None" value={NO_CATEGORY} />
+                <Picker.Item label={t("common.none")} value={NO_CATEGORY} />
                 {WISH_CATEGORIES.map((cat) => (
-                  <Picker.Item key={cat} label={cat} value={cat} />
+                  <Picker.Item key={cat} label={t(`category.${cat}`)} value={cat} />
                 ))}
               </Picker>
             </View>
           </Field>
+
+          <WishReminderField
+            enabled={reminderEnabled}
+            onToggle={setReminderEnabled}
+            date={reminderDate}
+            onChangeDate={setReminderDate}
+          />
 
           {isEditing && (
             <Pressable
               onPress={handleDelete}
               style={[styles.deleteButton, { borderColor: danger }]}
               accessibilityRole="button"
-              accessibilityLabel="Delete Wish"
+              accessibilityLabel={t("wishModal.deleteWish")}
             >
               <ThemedText variant="danger" style={styles.deleteButtonText}>
-                Delete Wish
+                {t("wishModal.deleteWish")}
               </ThemedText>
             </Pressable>
           )}

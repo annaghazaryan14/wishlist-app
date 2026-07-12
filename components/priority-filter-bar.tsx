@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, StyleSheet } from "react-native";
 
 import { ThemedText } from "@/components/themed";
@@ -11,19 +12,20 @@ interface PriorityFilterBarProps {
   onChange: (next: PriorityFilter) => void;
 }
 
-const OPTIONS: { value: PriorityFilter; label: string }[] = [
-  { value: "all", label: "All" },
-  ...PRIORITY_OPTIONS.map((option) => ({
-    value: option.value,
-    label: `${option.emoji} ${option.label}`,
-  })),
-];
-
 /** Row of chips for filtering the wishlist down to a single priority level. */
 export function PriorityFilterBar({ value, onChange }: PriorityFilterBarProps) {
+  const { t } = useTranslation();
   const tint = useThemeColor("tint");
   const border = useThemeColor("border");
   const textSecondary = useThemeColor("textSecondary");
+
+  const options: { value: PriorityFilter; label: string }[] = [
+    { value: "all", label: t("common.all") },
+    ...PRIORITY_OPTIONS.map((option) => ({
+      value: option.value,
+      label: `${option.emoji} ${t(`priority.${option.value}`)}`,
+    })),
+  ];
 
   return (
     <ScrollView
@@ -32,9 +34,9 @@ export function PriorityFilterBar({ value, onChange }: PriorityFilterBarProps) {
       contentContainerStyle={styles.container}
     >
       <ThemedText variant="secondary" style={styles.prefix}>
-        Priority
+        {t("priorityFilter.prefix")}
       </ThemedText>
-      {OPTIONS.map((option) => {
+      {options.map((option) => {
         const active = value === option.value;
         return (
           <Pressable

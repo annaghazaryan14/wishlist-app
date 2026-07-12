@@ -1,14 +1,18 @@
 import { router } from "expo-router";
 import { useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
+  Alert,
   FlatList,
   LayoutAnimation,
   Platform,
+  Share,
   StyleSheet,
   UIManager,
 } from "react-native";
 
 import { BudgetSummary } from "@/components/budget-summary";
+import { CategoryFilter, CategoryFilterBar } from "@/components/category-filter-bar";
 import { EmptyState } from "@/components/empty-state";
 import { Fab } from "@/components/fab";
 import { PriorityFilter, PriorityFilterBar } from "@/components/priority-filter-bar";
@@ -17,7 +21,9 @@ import { ThemedView } from "@/components/themed";
 import { WishItemRow } from "@/components/wish-item-row";
 import { useSettings } from "@/context/settings-context";
 import { useWishlist } from "@/context/wishlist-context";
+import { cancelWishReminder } from "@/utils/reminders";
 import { SortOption, WishItem } from "@/types/wishlist";
+import { buildWishlistShareText } from "@/utils/share";
 
 if (
   Platform.OS === "android" &&
@@ -37,18 +43,22 @@ function sortItems(items: WishItem[], sort: SortOption): WishItem[] {
 }
 
 export default function WishlistScreen() {
-  const { items, setCompleted } = useWishlist();
-  const { budgetLimit } = useSettings();
+  const { items, setCompleted, deleteItem } = useWishlist();
+  const { budgetLimit, currencySymbol } = useSettings();
+  const { t } = useTranslation();
   const [sort, setSort] = useState<SortOption>({ field: "date", direction: "desc" });
   const [priorityFilter, setPriorityFilter] = useState<PriorityFilter>("all");
+  const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>("all");
 
   const activeItems = useMemo(() => items.filter((item) => !item.isCompleted), [items]);
   const filteredItems = useMemo(
     () =>
-      priorityFilter === "all"
-        ? activeItems
-        : activeItems.filter((item) => item.priority === priorityFilter),
-    [activeItems, priorityFilter]
+      activeItems.filter(
+        (item) =>
+          (priorityFilter === "all" || item.priority === priorityFilter) &&
+          (categoryFilter === "all" || item.category === categoryFilter)
+      ),
+    [activeItems, priorityFilter, categoryFilter]
   );
   const sortedItems = useMemo(() => sortItems(filteredItems, sort), [filteredItems, sort]);
   const totalEstimatedCost = useMemo(
@@ -65,10 +75,37 @@ export default function WishlistScreen() {
     router.push({ pathname: "/wish-modal", params: { id: item.id } });
   };
 
+  const handleDeleteItem = (item: WishItem) => {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    cancelWishReminder(item);
+    deleteItem(item.id);
+  };
+
+  const handleShare = async () => {
+    const message = buildWishlistShareText(activeItems, totalEstimatedCost, {
+      heading: t("wishlist.shareHeading"),
+      totalLabel: t("wishlist.shareTotal"),
+      emptyMessage: t("wishlist.shareEmpty"),
+      footer: t("wishlist.shareFooter"),
+      currencySymbol,
+      categoryLabel: (category) => t(`category.${category}`),
+      priorityLabel: (priority) => t(`priority.${priority}`),
+    });
+
+    try {
+      await Share.share({ message });
+    } catch {
+      Alert.alert(t("wishlist.shareFailedTitle"), message);
+    }
+  };
+
   return (
     <ThemedView style={styles.flex}>
       <BudgetSummary
-        label="Total Estimated Cost"
+        title={t("wishlist.title")}
+        onShare={handleShare}
+        shareAccessibilityLabel={t("wishlist.share")}
+        label={t("wishlist.totalEstimatedCost")}
         total={totalEstimatedCost}
         budgetLimit={budgetLimit}
       />
@@ -76,6 +113,7 @@ export default function WishlistScreen() {
         <>
           <SortBar value={sort} onChange={setSort} />
           <PriorityFilterBar value={priorityFilter} onChange={setPriorityFilter} />
+          <CategoryFilterBar value={categoryFilter} onChange={setCategoryFilter} />
         </>
       )}
 
@@ -87,6 +125,7 @@ export default function WishlistScreen() {
             item={item}
             onPress={handlePressItem}
             onToggleComplete={handleToggleComplete}
+            onDelete={handleDeleteItem}
           />
         )}
         contentContainerStyle={sortedItems.length === 0 && styles.flex}
@@ -94,14 +133,14 @@ export default function WishlistScreen() {
           activeItems.length === 0 ? (
             <EmptyState
               icon="heart-outline"
-              title="Your wishlist is empty"
-              subtitle="Tap the + button to add something you'd love to get."
+              title={t("wishlist.emptyTitle")}
+              subtitle={t("wishlist.emptySubtitle")}
             />
           ) : (
             <EmptyState
               icon="funnel-outline"
-              title="No matching items"
-              subtitle="Try a different priority filter."
+              title={t("wishlist.noMatchTitle")}
+              subtitle={t("wishlist.noMatchSubtitle")}
             />
           )
         }

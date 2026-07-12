@@ -1,4 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
+import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, View } from "react-native";
 
 import { ThemedText } from "@/components/themed";
@@ -10,16 +11,17 @@ interface SortBarProps {
   onChange: (next: SortOption) => void;
 }
 
-const FIELD_LABELS: Record<SortField, string> = {
-  date: "Date Added",
-  price: "Price",
-};
-
 /** Controls for sorting the wishlist by date or price, ascending/descending. */
 export function SortBar({ value, onChange }: SortBarProps) {
+  const { t } = useTranslation();
   const tint = useThemeColor("tint");
   const border = useThemeColor("border");
   const textSecondary = useThemeColor("textSecondary");
+
+  const fieldLabels: Record<SortField, string> = {
+    date: t("sort.date"),
+    price: t("sort.price"),
+  };
 
   const handlePress = (field: SortField) => {
     if (value.field === field) {
@@ -33,7 +35,7 @@ export function SortBar({ value, onChange }: SortBarProps) {
   return (
     <View style={styles.container}>
       <ThemedText variant="secondary" style={styles.prefix}>
-        Sort by
+        {t("sort.prefix")}
       </ThemedText>
       {(["date", "price"] as SortField[]).map((field) => {
         const active = value.field === field;
@@ -48,13 +50,13 @@ export function SortBar({ value, onChange }: SortBarProps) {
               active && { backgroundColor: tint + "1A" },
             ]}
             accessibilityRole="button"
-            accessibilityLabel={`Sort by ${FIELD_LABELS[field]}`}
+            accessibilityLabel={`Sort by ${fieldLabels[field]}`}
             accessibilityState={{ selected: active }}
           >
             <ThemedText
               style={[styles.chipLabel, { color: active ? tint : textSecondary }]}
             >
-              {FIELD_LABELS[field]}
+              {fieldLabels[field]}
             </ThemedText>
             {active && (
               <Ionicons
