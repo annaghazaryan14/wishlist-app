@@ -20,6 +20,9 @@ export interface TranslationResource {
     emptySubtitle: string;
     noMatchTitle: string;
     noMatchSubtitle: string;
+    sortByPriority: string;
+    sortByCategory: string;
+    allWishes: string;
     share: string;
     shareHeading: string;
     shareTotal: string;
@@ -130,6 +133,9 @@ const en: TranslationResource = {
     emptySubtitle: "Tap the + button to add something you'd love to get.",
     noMatchTitle: "No matching items",
     noMatchSubtitle: "Try a different filter.",
+    sortByPriority: "Sort by Priority",
+    sortByCategory: "Sort by Category",
+    allWishes: "All Wishes",
     share: "Share wishlist",
     shareHeading: "🎁 My Wishlist",
     shareTotal: "Total Estimated Cost",

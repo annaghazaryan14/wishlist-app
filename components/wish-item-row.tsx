@@ -133,7 +133,7 @@ export function WishItemRow({ item, onPress, onToggleComplete, onDelete }: WishI
         <ThemedText
           style={[
             styles.price,
-            { color: item.price !== undefined ? undefined : textSecondary },
+            item.price === undefined && { color: textSecondary },
             item.isCompleted && styles.strikethrough,
           ]}
         >
